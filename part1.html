@@ -1,0 +1,212 @@
+<!doctype html> 
+<html lang="en"> 
+<head> 
+    <meta charset="UTF-8" />
+    <title>Making your first Phaser 3 Game - Part 1</title>
+    <script src="//cdn.jsdelivr.net/npm/phaser@3.11.0/dist/phaser.js"></script>
+    <style type="text/css">
+        body {
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+
+<script type="text/javascript">
+    
+    var platforms;
+    var player;
+    var cursors;
+    var stars;
+    var bombs;
+    var ball;
+    var score = 0;
+    var scoreText;
+    var gameOver = false;
+    
+    var config = {
+        type: Phaser.AUTO,
+        width: 800,
+        height: 600,
+        physics: {
+            default: 'arcade',
+            arcade: {
+                gravity: { y: 300 },
+                debug: false
+            }
+        },
+        scene: {
+            preload: preload,
+            create: create,
+            update: update
+        }
+    };
+
+    var game = new Phaser.Game(config);
+
+    function preload ()
+    {
+        this.load.image('sky', 'assets/sky.png');
+        this.load.image('ground', 'assets/platform.png');
+        this.load.image('star', 'assets/star.png');
+        this.load.image('bomb', 'assets/bomb.png');
+        this.load.spritesheet('dude','assets/dude.png', 
+        { frameWidth: 32, frameHeight: 48 }
+        );
+        this.load.image('gameover', 'assets/gameover.png');
+        this.load.image('pelota', 'assets/pelota.png');
+    }
+
+    function create ()
+    {
+        this.add.image(400, 300, 'sky');
+
+        platforms = this.physics.add.staticGroup();
+
+        platforms.create(400, 568, 'ground').setScale(1.79).refreshBody();
+
+        platforms.create(600, 400, 'ground').setScale(0.8).refreshBody();
+        platforms.create(50, 250, 'ground').setScale(0.8).refreshBody();
+        platforms.create(750, 220, 'ground').setScale(0.8).refreshBody();
+
+        player = this.physics.add.sprite(100, 450, 'dude');
+        player.setBounce(0.2);
+        player.setCollideWorldBounds(true);
+        player.setFrame(4);
+        player.flipX = true;
+        
+        scoreText = this.add.text(16, 16, 'Score: 0', { fontSize: '32px', fill: '#000' });
+
+        this.anims.create({
+            key: 'left',
+            frames: this.anims.generateFrameNumbers('dude', { start: 0, end: 3 }),
+            frameRate: 10,
+            repeat: -1
+        });
+
+        this.anims.create({
+            key: 'turn',
+            frames: [ { key: 'dude', frame: 4 } ],
+            frameRate: 1
+        });
+
+        this.anims.create({
+            key: 'right',
+            frames: this.anims.generateFrameNumbers('dude', { start: 5, end: 8 }),
+            frameRate: 10,
+            repeat: -1
+        });
+
+        this.physics.add.collider(player, platforms);
+
+        cursors = this.input.keyboard.createCursorKeys();
+
+        stars = this.physics.add.group({
+            key: 'star',
+            repeat: 11,
+            setXY: { x: 12, y: 0, stepX: 50 }
+        });
+
+        stars.children.iterate(function (child) {
+
+            child.setBounceY(Phaser.Math.FloatBetween(0.4, 0.8));
+            child.setScale(0.5);
+        });
+
+        this.physics.add.collider(stars, platforms);
+
+        this.physics.add.overlap(player, stars, collectStar, null, this);   
+
+        bombs = this.physics.add.group();
+        this.physics.add.collider(bombs, platforms);
+        this.physics.add.collider(player, bombs, hitBomb, null, this);
+        ball = this.physics.add.image(400, 100, 'pelota');
+
+        ball.setScale(0.1);
+        ball.setBounce(1);
+        ball.setCollideWorldBounds(true);
+        ball.body.setSize(32, 32);
+        ball.disableBody(true, true);
+
+        this.physics.add.collider(ball, platforms);
+        this.physics.add.overlap(player, ball, hitBall, null, this);
+    } 
+    
+    function collectStar (player, star)
+    {
+        star.disableBody(true, true);
+
+        score += 10;
+        scoreText.setText('Score: ' + score);
+        if (stars.countActive(true) === 0)
+        {
+            stars.children.iterate(function (child) {
+
+                child.enableBody(true, child.x, 0, true, true);
+
+            });
+            ball.enableBody(true, 400, 100, true, true);
+            ball.setVelocity(Phaser.Math.Between(-100, 100), 50);
+
+            for (var i = 0; i < 5; i++)
+            {
+                var x = (player.x < 400) ? Phaser.Math.Between(400, 800) : Phaser.Math.Between(0, 400);
+                var bomb = bombs.create(x, 16, 'bomb');
+                bomb.setScale(0.4);
+                bomb.setBounce(1);
+                bomb.setCollideWorldBounds(true);
+                bomb.setVelocity(Phaser.Math.Between(-200, 200), 20);
+                bomb.body.setSize(20, 20);
+            }
+        }
+    }
+        function hitBomb (player, bomb)
+    {
+        this.physics.pause();
+        player.setTint(0xff0000);
+        player.anims.play('turn');
+        gameOver = true;
+        this.add.image(400, 300, 'gameover').setScale(0.2);
+   }   
+    function hitBall (player, ball)
+    {   score += 30;
+        scoreText.setText('Score: ' + score);
+        
+        ball.disableBody(true, true);
+    }
+    function update ()  
+    {
+        if (gameOver)
+        {
+            return;
+        }
+        if (cursors.left.isDown)
+        {
+            player.setVelocityX(-160);
+            player.anims.play('left', true);
+            player.flipX = false;
+        }
+        else if (cursors.right.isDown)
+        {
+            player.setVelocityX(160);
+            player.anims.play('right', true);
+            player.flipX = false;
+        }
+        else
+        {
+            player.setVelocityX(0);
+            player.anims.play('turn');
+            player.setFrame(4);
+            player.flipX = true;
+        }
+
+        if (cursors.up.isDown && player.body.touching.down)
+        {
+            player.setVelocityY(-330);
+        }
+        
+    }
+
+</script>
+</body>
+</html>
